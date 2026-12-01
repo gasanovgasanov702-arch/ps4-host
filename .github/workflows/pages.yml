@@ -1,0 +1,50 @@
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download host files
+        run: |
+          set -euo pipefail
+          B=https://ps4-host-11-50-3ytdy1-preview.freebuff.site
+          mkdir -p site/patches
+          for f in index.html run_lapse.html run_poops.html chain_lapse.js chain_poops.js core.js mem.js int64.js ps4_offsets.js rpc_worker.js payload.bin logo_raw.png; do
+            curl -fsSL "$B/$f" -o "site/$f"
+          done
+          for p in 1100 1150 1200 1250 1300; do
+            curl -fsSL "$B/patches/$p.bin" -o "site/patches/$p.bin"
+          done
+      - name: Check sizes
+        run: |
+          set -euo pipefail
+          test -s site/payload.bin
+          test -s site/chain_lapse.js
+          test -s site/patches/1150.bin
+          ls -lR site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
